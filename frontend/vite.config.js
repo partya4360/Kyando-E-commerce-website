@@ -1,16 +1,18 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const apiTarget = process.env.VITE_API_PROXY_TARGET || 'https://werevalut-e-commerce-full-stack-website.onrender.com';
+export default defineConfig(({ mode }) => {
+  const apiTarget = loadEnv(mode, '.', '').VITE_API_PROXY_TARGET || 'http://localhost:3000';
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    proxy: {
-      '/api': {
-        target: apiTarget,
-        changeOrigin: true,
-      },
-    },
-  },
+  return {
+    plugins: [react()],
+    server: {
+      proxy: {
+        '/api': {
+          target: apiTarget,
+          changeOrigin: true
+        }
+      }
+    }
+  };
 });

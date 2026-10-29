@@ -1,59 +1,48 @@
-import React  from "react";
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import Navbar from '../src/components/Navbar.jsx';
+import { Route, Routes } from 'react-router-dom';
+import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
-import Home from './pages/home.jsx';
-import About  from "./pages/about.jsx";
-import Disclaimer from "./pages/desclaimer.jsx";
-import ReturnPolicy from "./pages/returnPolicy.jsx";
-import Register from "./pages/register.jsx";
-import Login from "./pages/login.jsx";
-import ProductDetail from "./pages/productDetail.jsx";
-import Cart from "./pages/cart.jsx";
-import Checkout from "./pages/checkOut.jsx";
-import Shop from "./pages/shop.jsx";
-import Profile from "./pages/profile.jsx";
-import AdminDashboard from './admin/AdminDashboard';
-import AddProduct from './admin/AddProduct';
-import AdminProducts from './admin/AdminProducts';
-import EditProduct from './admin/EditProduct';
-import AdminOrders from './admin/AdminOrders';
-import AdminUsers from './admin/AdminUsers';
-import OrderSuccess from "./pages/orderSuccess.jsx";
-import { useState } from "react"
+import SakhiChat from './components/SakhiChat.jsx';
+import {
+  About,
+  AdminLogin,
+  Admin,
+  Cart,
+  Checkout,
+  Home,
+  InfoPage,
+  Login,
+  OrderSuccess,
+  ProductDetail,
+  Profile,
+  Register,
+  Shop
+} from './pages/StorePages.jsx';
 
-function App() {
-  const [count, setCount] = useState(0)
-
+export default function App() {
   return (
-    <>
-      <Router>
-        <Navbar/>
+    <div className="app-shell">
+      <Navbar />
+      <main className="main-content">
         <Routes>
-          <Route path="/" element={<Home/>}/>
-          <Route path="/about" element={<About/>}/>
-          <Route path="/return" element={<ReturnPolicy/>}/>
-          <Route path="/disclaimer" element={<Disclaimer/>}/>
-          <Route path="/login" element={<Login/>}/>
-          <Route path="/register" element={<Register/>}/>
-          <Route path="/products/:id" element={<ProductDetail/>}/>
-          <Route path="/cart" element={<Cart/>}/>
-          <Route path="/checkout" element={<Checkout/>}/>
-          <Route path="/shop" element={<Shop/>}/>
-          <Route path="/profile" element={<Profile/>}/>
-          <Route path="/admin" element={<AdminDashboard />} />
-          <Route path="/admin/add-product" element={<AddProduct />} />
-          <Route path="/admin/products" element={<AdminProducts />} />
-          <Route path="/admin/edit-product/:id" element={<EditProduct />} />
-          <Route path="/admin/orders" element={<AdminOrders />} />
-          <Route path="/admin/users" element={<AdminUsers />} />
-         <Route path="/ordersuccess" element={<OrderSuccess />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/shop" element={<Shop />} />
+          <Route path="/products/:id" element={<ProductDetail />} />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/admin-login" element={<AdminLogin />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/return" element={<InfoPage title="A little peace of mind." >Please contact our team at hello@kyando.com for help with your return. Add your order details and we’ll help you with the next steps.</InfoPage>} />
+          <Route path="/disclaimer" element={<InfoPage title="The fine print." >Product images and descriptions are provided to help you shop with confidence. Please contact us if you need any additional product information.</InfoPage>} />
+          <Route path="/admin/*" element={<Admin />} />
+          <Route path="/order-success" element={<OrderSuccess />} />
+          <Route path="*" element={<InfoPage title="This page wandered off." >The page you’re looking for isn’t here. Let’s find something lovely instead.</InfoPage>} />
         </Routes>
-        <Footer/>
-      </Router>
-      
-    </>
+      </main>
+      <Footer />
+      <SakhiChat />
+    </div>
   );
-};
-
-export default App
+}

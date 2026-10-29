@@ -1,6 +1,6 @@
 const nodemailer = require('nodemailer');
 
-const sendEmail = async ({ email, subject, message }) => {
+const sendEmail = async ({ email, subject, message, attachments = [] }) => {
   const emailUser = process.env.EMAIL_USER || process.env.GMAIL_USER;
   const emailPass = process.env.EMAIL_PASS || process.env.GMAIL_PASS;
 
@@ -24,6 +24,7 @@ const sendEmail = async ({ email, subject, message }) => {
     to: email,
     subject,
     html: message,
+    attachments,
   });
   console.log(`Email successfully sent to ${email}`);
 };

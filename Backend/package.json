@@ -4,9 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    
     "start": "node index.js",
-    "dev":"nodemon index.js"
+    "dev": "nodemon index.js",
+    "create-admin": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/createAdmin.ps1",
+    "set-admin-role": "node scripts/setAdminRole.js"
   },
   "keywords": [],
   "author": "",
@@ -22,7 +23,6 @@
     "mongoose": "^9.9.1",
     "multer": "^2.2.0",
     "nodemailer": "^9.0.5",
-    "nodemon": "^3.1.14",
-    "razorpay": "^2.9.8"
+    "nodemon": "^3.1.14"
   }
 }

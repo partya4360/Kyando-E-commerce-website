@@ -18,7 +18,8 @@ const orderSchema = new mongoose.Schema({
         country:  {type: String, required: true}
     },
 
-    paymentId:  {type: String, required: true},
+    paymentId:  {type: String, default: ''},
+    paymentStatus: {type: String, enum: ['pending', 'paid'], default: 'pending'},
     status: {type: String, enum: ['pending', 'shipped', 'delivered'], default: 'pending'}
 },{timestamps: true});
 

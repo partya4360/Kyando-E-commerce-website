@@ -1,8 +1,8 @@
 const admin = (req, res, next) =>{
     if(req.user && req.user.role === 'admin'){
-        next();
+        return next();
     }else{
-        res.status(401).json({ message: 'Access Denied, Admin only'});
+        res.status(403).json({ message: 'This action is available to admin accounts only. Sign in with an admin account.'});
     }
 };
 

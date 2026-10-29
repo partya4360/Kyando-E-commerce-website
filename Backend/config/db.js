@@ -1,17 +1,17 @@
-const dns = require('dns');
-dns.setDefaultResultOrder('ipv4first');
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
 const mongoose = require('mongoose');
 
 const connectDB = async () => {
-  try {
-    await mongoose.connect(process.env.MONGO_URL);
-    console.log('MongoDB Connect Successfully.');
-  } catch (err) {
-    console.error(err.message);
-    process.exit(1);
-  }
+    try {
+        if (!process.env.MONGO_URL) {
+            throw new Error('MONGO_URL is not configured in the environment.');
+        }
+
+        await mongoose.connect(process.env.MONGO_URL);
+        console.log('MongoDB Connect Successfully.');
+    } catch (error) {
+        console.error('MongoDB Connection Error:', error.message);
+        throw error; // हा एरर पुढे पाठवण्यासाठी
+    }
 };
 
 module.exports = connectDB;

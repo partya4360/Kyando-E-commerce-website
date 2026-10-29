@@ -1,25 +1,27 @@
-import React, { createContext, useState } from 'react';
+import { createContext, useMemo, useState } from 'react';
 
-export const AuthContext = createContext();
+export const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(
-    localStorage.getItem('userInfo') ? JSON.parse(localStorage.getItem('userInfo')) : null
-  );
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('userInfo') || 'null');
+    } catch {
+      return null;
+    }
+  });
 
-  const login = (userData) => {
-    setUser(userData);
-    localStorage.setItem('userInfo', JSON.stringify(userData));
-  };
+  const value = useMemo(() => ({
+    user,
+    login(userData) {
+      setUser(userData);
+      localStorage.setItem('userInfo', JSON.stringify(userData));
+    },
+    logout() {
+      setUser(null);
+      localStorage.removeItem('userInfo');
+    }
+  }), [user]);
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('userInfo');
-  };
-
-  return (
-    <AuthContext.Provider value={{ user, login, logout }}>
-      {children}
-    </AuthContext.Provider>
-  );
-};
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
