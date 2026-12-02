@@ -46,7 +46,7 @@ export default function MostLovedProducts({ products, curatedProducts = [], load
       </header>
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {loading ? <Loading label="Finding your favourites..." /> : featuredProducts.length ? (
-        <div className="most-loved-grid">
+        <div className="most-loved-grid" aria-label="Swipe to browse most loved products" tabIndex={0}>
           {featuredProducts.map((product) => (
             <article className="loved-product" key={product._id}>
               <Link

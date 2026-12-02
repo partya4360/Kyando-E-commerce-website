@@ -9,6 +9,7 @@ const products = require('./routes/product');
 const orders = require('./routes/orders');
 const analytics = require('./routes/analyatics');
 const storefront = require('./routes/storefront');
+const assistant = require('./routes/assistant');
 
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 const app = express();
@@ -23,6 +24,8 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+app.use('/api/assistant', assistant);
 
 app.use('/api', async (req, res, next) => {
   if (mongoose.connection.readyState === 1) return next();

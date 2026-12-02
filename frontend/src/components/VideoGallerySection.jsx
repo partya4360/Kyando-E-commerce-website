@@ -80,7 +80,20 @@ export default function VideoGallerySection({ videos = [] }) {
               playsInline
               preload={index === activeIndex ? 'auto' : 'metadata'}
               controls={index === activeIndex}
+              controlsList="nodownload"
               aria-label={`Kyando video ${video.slot}`}
+              onClick={() => {
+                setMuted(false);
+                const clickedVideo = videoRefs.current[index];
+                if (clickedVideo) clickedVideo.muted = false;
+
+                if (index !== activeIndex) {
+                  moveToVideo(index);
+                  clickedVideo?.play().catch((error) => {
+                    console.error('Could not start storefront gallery video:', error);
+                  });
+                }
+              }}
               onEnded={() => {
                 if (index === activeIndex) moveToVideo(activeIndex + 1);
               }}

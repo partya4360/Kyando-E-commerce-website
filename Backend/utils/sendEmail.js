@@ -2,7 +2,7 @@ const nodemailer = require('nodemailer');
 
 const sendEmail = async ({ email, subject, message, attachments = [] }) => {
   const emailUser = process.env.EMAIL_USER || process.env.GMAIL_USER;
-  const emailPass = process.env.EMAIL_PASS || process.env.GMAIL_PASS;
+  const emailPass = (process.env.EMAIL_PASS || process.env.GMAIL_PASS || '').replace(/\s/g, '');
 
   if (!emailUser || !emailPass) {
     throw new Error('Email credentials are missing. Configure EMAIL_USER and EMAIL_PASS.');

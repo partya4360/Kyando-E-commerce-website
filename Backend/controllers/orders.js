@@ -1,6 +1,8 @@
 const Order = require('../models/orders');
+const StorefrontSettings = require('../models/storefrontSettings');
 const sendEmail = require('../utils/sendEmail');
-const createInvoicePdf = require('../utils/createInvoicePdf');
+const createInvoiceImages = require('../utils/createInvoiceImages');
+const getGuideVideoEmailSection = require('../utils/guideVideoEmailSection');
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
   '&': '&amp;',
@@ -9,6 +11,48 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character
   '"': '&quot;',
   "'": '&#39;'
 })[character]);
+
+const getEmailFailureReason = (error) => {
+  const message = typeof error?.message === 'string' ? error.message : '';
+  const responseCode = Number(error?.responseCode);
+
+  if (/email credentials are missing/i.test(message)) {
+    return 'Backend email credentials are missing. Configure EMAIL_USER and EMAIL_PASS in the deployed backend.';
+  }
+  if (/recipient email is missing/i.test(message)) {
+    return 'This customer account has no email address.';
+  }
+  if (error?.code === 'EAUTH' || responseCode === 535) {
+    return 'The email provider rejected authentication. Verify EMAIL_USER and the Gmail app password in the deployed backend.';
+  }
+  if (['ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'ENOTFOUND', 'ECONNREFUSED'].includes(error?.code)) {
+    return 'The backend could not connect to the email provider. Check its network access and backend logs.';
+  }
+  return 'The email provider rejected the message. Check the backend logs for details.';
+};
+
+const getFirstHeroVideoEmailLink = async () => {
+  try {
+    const settings = await StorefrontSettings.findOne({ key: 'default' })
+      .select('heroVideoUrl heroVideos');
+    const firstVideo = settings?.heroVideos?.find((video) => video.slot === 1)?.videoUrl
+      || settings?.heroVideoUrl
+      || '';
+
+    if (!firstVideo) {
+      return '';
+    }
+    if (!/^https:\/\//i.test(firstVideo)) {
+      console.warn('Skipped hero video link in order email because its URL is not HTTPS.');
+      return '';
+    }
+
+    return `<p><a href="${escapeHtml(firstVideo)}" style="display:inline-block;padding:10px 16px;background:#1f2937;color:#ffffff;text-decoration:none;border-radius:6px;">Watch our featured video</a></p>`;
+  } catch (error) {
+    console.error('Could not load the first hero video for order email:', error.message);
+    return '';
+  }
+};
 
 const renderOrderProducts = (items) => items.map(({ product, quantity, price }) => {
   if (!product) {
@@ -21,17 +65,26 @@ const renderOrderProducts = (items) => items.map(({ product, quantity, price }) 
     product.imageUrl,
     ...(product.galleryImages || []).map((image) => image.url)
   ].filter(Boolean);
-  const photos = images.map((url, index) => `
-    <img
-      src="${escapeHtml(url)}"
-      alt="${escapeHtml(product.name)}${index ? ` - photo ${index + 1}` : ''}"
-      style="display:inline-block;max-width:180px;width:100%;height:auto;margin:4px;border-radius:6px;"
-    />
-  `).join('');
+  const photoRows = [];
+  for (let index = 0; index < images.length; index += 2) {
+    const cells = [index, index + 1].map((imageIndex, column) => {
+      const url = images[imageIndex];
+      const image = url
+        ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(product.name)}${imageIndex ? ` - photo ${imageIndex + 1}` : ''}" style="display:block;width:100%;max-width:180px;height:auto;border-radius:6px;" />`
+        : '&nbsp;';
+      const padding = column === 0 ? '4px 8px 4px 0' : '4px 0 4px 8px';
+      return `<td width="50%" valign="top" style="width:50%;padding:${padding};">${image}</td>`;
+    });
+    photoRows.push(`<tr>${cells.join('')}</tr>`);
+  }
+  const photos = photoRows.length
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;"><tbody>${photoRows.join('')}</tbody></table>`
+    : '';
 
   return `
     <div style="margin:16px 0;padding:16px;border:1px solid #e5e5e5;border-radius:8px;">
       <h3 style="margin:0 0 10px;">${escapeHtml(product.name)}</h3>
+      <p style="margin:4px 0;"><b>Product ID:</b> ${escapeHtml(product._id || product.id || 'Not available')}</p>
       <p style="margin:4px 0;"><b>Category:</b> ${escapeHtml(product.category || 'Not specified')}</p>
       <p style="margin:4px 0;"><b>Description:</b> ${escapeHtml(product.description || 'Not specified')}</p>
       ${Number(product.rating) > 0 ? `<p style="margin:4px 0;"><b>Rating:</b> ${Number(product.rating).toFixed(1)} / 5 (${escapeHtml(product.numReviews || 0)} reviews)</p>` : ''}
@@ -67,6 +120,7 @@ const createOrder = async (req, res) => {
       address.postalcode,
       address.country
     ].filter(Boolean).map(escapeHtml).join(', ');
+    const heroVideoEmailLink = await getFirstHeroVideoEmailLink();
     const message = `
       <h2>Thank you for your order, ${escapeHtml(req.user.name || 'Customer')}!</h2>
       <p>Your order has been created successfully. Here are your order details:</p>
@@ -78,11 +132,13 @@ const createOrder = async (req, res) => {
       </ul>
       <h2>Products in your order</h2>
       ${renderOrderProducts(order.items)}
+      ${heroVideoEmailLink}
       <p>We will notify you once your order is shipped.</p>
       <p>Best Regards,<br/><b>Kyando Team</b></p>
     `;
 
     let emailSent = false;
+    let emailErrorReason = null;
     try {
       await sendEmail({
         email: req.user.email,
@@ -92,9 +148,10 @@ const createOrder = async (req, res) => {
       emailSent = true;
     } catch (emailError) {
       console.error(`Failed to send order confirmation to ${req.user.email}:`, emailError.message);
+      emailErrorReason = getEmailFailureReason(emailError);
     }
 
-    res.status(201).json({ message: 'Order created successfully.', emailSent });
+    res.status(201).json({ message: 'Order created successfully.', emailSent, emailError: emailErrorReason });
   } catch (error) {
     console.error('Failed to create order:', error);
     res.status(500).json({ message: 'Error creating order.' });
@@ -138,15 +195,12 @@ const updateOrderStatus = async (req, res) => {
 
         const order = await Order.findById(req.params.id)
             .populate('user', 'name email')
-            .populate('items.product', 'name imageUrl galleryImages');
+            .populate('items.product', 'name description category price imageUrl galleryImages rating numReviews');
         if (!order) {
           return res.status(404).json({ message: 'Order not found' });
         }
         const shouldSendStatusEmail = ['shipped', 'delivered'].includes(normalizedStatus)
             && order.status !== normalizedStatus;
-        order.status = normalizedStatus;
-        await order.save();
-
         let emailSent = null;
         if (shouldSendStatusEmail) {
           const address = order.address || {};
@@ -161,10 +215,15 @@ const updateOrderStatus = async (req, res) => {
               .map(item => item.product?.name || 'Product')
               .join(', ');
           const isDelivered = normalizedStatus === 'delivered';
-          const productPhotos = isDelivered ? '' : renderOrderProducts(order.items);
+          const productPhotos = renderOrderProducts(order.items);
+          const heroVideoEmailLink = await getFirstHeroVideoEmailLink();
+          const guideVideoEmailSection = await getGuideVideoEmailSection(
+            isDelivered ? [3, 4] : [3]
+          );
           const message = `
             <h3>Dear ${escapeHtml(customerName)},</h3>
             <p>Your order has been ${isDelivered ? 'delivered' : 'shipped'}.</p>
+            ${isDelivered ? '<p>Your invoice is attached as PNG image pages.</p>' : ''}
             <ul>
               <li><b>Order ID:</b> ${escapeHtml(order._id)}</li>
               <li><b>Total Amount:</b> ₹${Number(order.totalAmount).toFixed(2)}</li>
@@ -172,18 +231,19 @@ const updateOrderStatus = async (req, res) => {
               <li><b>Products:</b> ${escapeHtml(productNames || 'Not available')}</li>
             </ul>
             ${productPhotos}
+            ${heroVideoEmailLink}
+            ${guideVideoEmailSection}
             <p>Thank you for shopping with WearValut.</p>
             <p>Best Regards,<br/><b>WearValut Team</b></p>
           `;
 
           try {
-            const attachments = isDelivered
-              ? [{
-                  filename: `WearValut-Invoice-${order._id}.pdf`,
-                  content: await createInvoicePdf(order),
-                  contentType: 'application/pdf'
-                }]
-              : [];
+            const invoiceImages = isDelivered ? await createInvoiceImages(order) : [];
+            const attachments = invoiceImages.map((content, index) => ({
+              filename: `Kyando-Invoice-${order._id}-page-${index + 1}.png`,
+              content,
+              contentType: 'image/png'
+            }));
             await sendEmail({
               email: order.user?.email,
               subject: isDelivered
@@ -193,12 +253,16 @@ const updateOrderStatus = async (req, res) => {
               attachments
             });
             emailSent = true;
-          } catch (emailError) {
-            emailSent = false;
-            console.error(`Failed to send ${normalizedStatus} notification for order ${order._id}:`, emailError.message);
+          } catch (mailError) {
+            console.error(`Failed to send ${normalizedStatus} notification for order ${order._id}:`, mailError.message);
+            return res.status(502).json({
+              message: `Order status was not changed because the notification email failed. ${getEmailFailureReason(mailError)}`
+            });
           }
         }
 
+        order.status = normalizedStatus;
+        await order.save();
         return res.json({ message: 'Order status updated.', order, emailSent });
     } catch (error) {
         res.status(500).json({ message: 'Error updating order status..', error });
@@ -226,10 +290,11 @@ const updatePaymentStatus = async (req, res) => {
     let emailSent = null;
     if (normalizedStatus === 'paid' && !wasPaid && order.user?.email) {
       try {
+        const heroVideoEmailLink = await getFirstHeroVideoEmailLink();
         await sendEmail({
           email: order.user.email,
           subject: 'Payment received for your Kyando order',
-          message: `<p>Hi ${escapeHtml(order.user.name || 'Customer')},</p><p>We have recorded your offline payment for order <b>${escapeHtml(order._id)}</b>.</p><p>Thank you,<br/>Kyando Team</p>`
+          message: `<p>Hi ${escapeHtml(order.user.name || 'Customer')},</p><p>We have recorded your offline payment for order <b>${escapeHtml(order._id)}</b>.</p>${heroVideoEmailLink}<p>Thank you,<br/>Kyando Team</p>`
         });
         emailSent = true;
       } catch (emailError) {

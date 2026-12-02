@@ -4,6 +4,27 @@ const cloudinary = require('../config/cloudinary');
 const { getUploadFolder, verifyDirectUpload } = require('../utils/cloudinaryDirectUpload');
 
 const uploadValidationError = (message) => Object.assign(new Error(message), { status: 400 });
+const GUIDE_VIDEO_TITLES = {
+  1: 'How to find Bra size',
+  2: "9 Things You're Doing Wrong With Your Bra",
+  3: 'How to Wear a Bra',
+  4: '7 Essential Bras Every Woman Needs',
+  5: 'Bra Accessories That Actually Work!',
+  6: 'How To Pick The Perfect Everyday Bra',
+  7: '8 Bra Hacks And Tricks - Styling Tips',
+  8: 'Bra Fitting Guide - Easy Steps To Make Sure Your Bra Fits Right',
+  9: 'Bra Fitting Guide - Easy Steps To Make Sure Your Bra Fits Right',
+  10: 'How To Choose The Perfect Bra For Your Off Shoulder, One Shoulder & Backless Outfits!'
+};
+const GUIDE_VIDEO_SLOTS = [1, 3, 4, 2, 5, 6, 7, 8, 9, 10];
+const getGuideVideoDeliveryUrl = (videoUrl) => {
+  const uploadPath = '/video/upload/';
+  if (typeof videoUrl !== 'string' || !videoUrl.includes(uploadPath)
+    || videoUrl.includes(`${uploadPath}q_auto:eco,f_auto/`)) {
+    return videoUrl || '';
+  }
+  return videoUrl.replace(uploadPath, `${uploadPath}q_auto:eco,f_auto/`);
+};
 
 const BLOG_POST_CONTENT = [
   {
@@ -65,7 +86,7 @@ const createUploadSignature = (req, res) => {
 const getHeroVideo = async (req, res) => {
   try {
     const settings = await StorefrontSettings.findOne({ key: 'default' })
-      .select('heroVideoUrl heroVideoPublicId heroVideos');
+      .select('heroVideoUrl heroVideoPublicId heroVideos heroMobileVideos');
     const savedVideos = settings?.heroVideos || [];
     const videos = Array.from({ length: 4 }, (_, index) => {
       const slot = index + 1;
@@ -76,7 +97,17 @@ const getHeroVideo = async (req, res) => {
         videoPublicId: savedVideo?.videoPublicId || (slot === 1 ? settings?.heroVideoPublicId || '' : '')
       };
     });
-    res.json({ videoUrl: videos[0].videoUrl, videos });
+    const savedMobileVideos = settings?.heroMobileVideos || [];
+    const mobileVideos = Array.from({ length: 4 }, (_, index) => {
+      const slot = index + 1;
+      const savedVideo = savedMobileVideos.find((video) => video.slot === slot);
+      return {
+        slot,
+        videoUrl: savedVideo?.videoUrl || '',
+        videoPublicId: savedVideo?.videoPublicId || ''
+      };
+    });
+    res.json({ videoUrl: videos[0].videoUrl, videos, mobileVideos });
   } catch (error) {
     console.error('Failed to load storefront hero video:', error);
     res.status(500).json({ message: 'Could not load the hero video.' });
@@ -144,6 +175,59 @@ const setHeroVideoSlot = async (req, res) => {
     }
     console.error(`Failed to update hero video ${slot}:`, error);
     res.status(error.status || 500).json({ message: `Could not save hero video ${slot}: ${error.message}` });
+  }
+};
+
+const setHeroMobileVideoSlot = async (req, res) => {
+  const slot = Number(req.params.slot);
+  if (!Number.isInteger(slot) || slot < 1 || slot > 4) {
+    return res.status(400).json({ message: 'Choose a phone hero video slot from 1 to 4.' });
+  }
+
+  let uploadedVideo;
+  try {
+    uploadedVideo = verifyDirectUpload(req.body.upload, 'kyando/storefront');
+    if (!uploadedVideo) {
+      return res.status(400).json({ message: 'Upload a video before saving this phone hero slot.' });
+    }
+
+    const previousSettings = await StorefrontSettings.findOne({ key: 'default' });
+    const previousVideos = [...(previousSettings?.heroMobileVideos || [])];
+    const previousVideo = previousVideos.find((video) => video.slot === slot);
+    const heroMobileVideos = previousVideos
+      .filter((video) => video.slot !== slot)
+      .concat({
+        slot,
+        videoUrl: uploadedVideo.secure_url,
+        videoPublicId: uploadedVideo.public_id
+      })
+      .sort((first, second) => first.slot - second.slot);
+
+    await StorefrontSettings.findOneAndUpdate(
+      { key: 'default' },
+      { $set: { heroMobileVideos } },
+      { new: true, upsert: true, runValidators: true }
+    );
+
+    if (previousVideo?.videoPublicId) {
+      try {
+        await cloudinary.uploader.destroy(previousVideo.videoPublicId, { resource_type: 'video' });
+      } catch (cleanupError) {
+        console.error(`Failed to remove previous phone hero video ${slot}:`, cleanupError);
+      }
+    }
+
+    res.json({ slot, videoUrl: uploadedVideo.secure_url, videoPublicId: uploadedVideo.public_id });
+  } catch (error) {
+    if (uploadedVideo?.public_id) {
+      try {
+        await cloudinary.uploader.destroy(uploadedVideo.public_id, { resource_type: 'video' });
+      } catch (cleanupError) {
+        console.error(`Failed to remove uncommitted phone hero video ${slot}:`, cleanupError);
+      }
+    }
+    console.error(`Failed to update phone hero video ${slot}:`, error);
+    res.status(error.status || 500).json({ message: `Could not save phone hero video ${slot}: ${error.message}` });
   }
 };
 
@@ -254,10 +338,136 @@ const deleteGalleryVideo = async (req, res) => {
   }
 };
 
+const getGuideVideo = async (req, res) => {
+  try {
+    const settings = await StorefrontSettings.findOne({ key: 'default' })
+      .select('guideVideos guideVideoUrl guideVideoPublicId');
+    const videos = GUIDE_VIDEO_SLOTS.map((slot) => {
+      const savedVideo = settings?.guideVideos?.find((video) => video.slot === slot);
+      const videoUrl = savedVideo?.videoUrl || (slot === 1 ? settings?.guideVideoUrl || '' : '');
+      return {
+        slot,
+        title: GUIDE_VIDEO_TITLES[slot],
+        videoUrl: getGuideVideoDeliveryUrl(videoUrl),
+        videoPublicId: savedVideo?.videoPublicId || (slot === 1 ? settings?.guideVideoPublicId || '' : '')
+      };
+    });
+    res.json({
+      videoUrl: videos[0].videoUrl,
+      videoPublicId: videos[0].videoPublicId,
+      videos
+    });
+  } catch (error) {
+    console.error('Failed to load the guide video:', error);
+    res.status(500).json({ message: 'Could not load the guide video.' });
+  }
+};
+
+const setGuideVideo = async (req, res) => {
+  const slot = Number(req.body.slot || 1);
+  if (!GUIDE_VIDEO_SLOTS.includes(slot)) {
+    return res.status(400).json({ message: 'Choose an available Guide video option.' });
+  }
+
+  let uploadedVideo;
+  try {
+    uploadedVideo = verifyDirectUpload(req.body.upload, 'kyando/guide');
+    if (!uploadedVideo) {
+      return res.status(400).json({ message: 'Upload a video before saving the Guide section.' });
+    }
+
+    const previousSettings = await StorefrontSettings.findOne({ key: 'default' });
+    const previousVideo = previousSettings?.guideVideos?.find((video) => video.slot === slot);
+    const previousVideoPublicId = previousVideo?.videoPublicId
+      || (slot === 1 ? previousSettings?.guideVideoPublicId : '');
+    const guideVideos = (previousSettings?.guideVideos || [])
+      .filter((video) => video.slot !== slot)
+      .concat({
+        slot,
+        videoUrl: uploadedVideo.secure_url,
+        videoPublicId: uploadedVideo.public_id
+      })
+      .sort((first, second) => first.slot - second.slot);
+    const updates = { guideVideos };
+    if (slot === 1) {
+      updates.guideVideoUrl = uploadedVideo.secure_url;
+      updates.guideVideoPublicId = uploadedVideo.public_id;
+    }
+    const settings = await StorefrontSettings.findOneAndUpdate(
+      { key: 'default' },
+      { $set: updates },
+      { new: true, upsert: true, runValidators: true }
+    );
+
+    if (previousVideoPublicId && previousVideoPublicId !== uploadedVideo.public_id) {
+      try {
+        await cloudinary.uploader.destroy(previousVideoPublicId, { resource_type: 'video' });
+      } catch (cleanupError) {
+        console.error(`Failed to remove the previous Guide video option ${slot}:`, cleanupError);
+      }
+    }
+
+    const savedVideo = settings.guideVideos.find((video) => video.slot === slot);
+    res.json({
+      slot,
+      title: GUIDE_VIDEO_TITLES[slot],
+      videoUrl: getGuideVideoDeliveryUrl(savedVideo.videoUrl),
+      videoPublicId: savedVideo.videoPublicId
+    });
+  } catch (error) {
+    if (uploadedVideo?.public_id) {
+      try {
+        await cloudinary.uploader.destroy(uploadedVideo.public_id, { resource_type: 'video' });
+      } catch (cleanupError) {
+        console.error('Failed to remove an uncommitted Guide video:', cleanupError);
+      }
+    }
+    console.error('Failed to update Guide video:', error);
+    res.status(error.status || 500).json({ message: `Could not save the Guide video: ${error.message}` });
+  }
+};
+
+const deleteGuideVideo = async (req, res) => {
+  const slot = Number(req.params.slot);
+  if (!GUIDE_VIDEO_SLOTS.includes(slot)) {
+    return res.status(400).json({ message: 'Choose an available Guide video option.' });
+  }
+  const title = GUIDE_VIDEO_TITLES[slot] || 'Guide video';
+
+  try {
+    const settings = await StorefrontSettings.findOne({ key: 'default' })
+      .select('guideVideos guideVideoUrl guideVideoPublicId');
+    const video = settings?.guideVideos?.find((item) => item.slot === slot);
+    const videoUrl = video?.videoUrl || (slot === 1 ? settings?.guideVideoUrl || '' : '');
+    const videoPublicId = video?.videoPublicId || (slot === 1 ? settings?.guideVideoPublicId || '' : '');
+    if (!videoUrl && !videoPublicId) {
+      return res.status(404).json({ message: `${title} was not found.` });
+    }
+
+    if (videoPublicId) {
+      const result = await cloudinary.uploader.destroy(videoPublicId, { resource_type: 'video' });
+      if (!['ok', 'not found'].includes(result.result)) {
+        console.error(`Cloudinary did not confirm deletion of Guide video option ${slot}:`, result);
+        return res.status(502).json({ message: `Could not delete ${title} from media storage.` });
+      }
+    }
+
+    const update = { $pull: { guideVideos: { slot } } };
+    if (slot === 1) {
+      update.$set = { guideVideoUrl: '', guideVideoPublicId: '' };
+    }
+    await StorefrontSettings.updateOne({ key: 'default' }, update, { runValidators: true });
+    res.json({ slot, message: `${title} deleted successfully.` });
+  } catch (error) {
+    console.error(`Failed to delete Guide video option ${slot}:`, error);
+    res.status(500).json({ message: `Could not delete ${title}: ${error.message}` });
+  }
+};
+
 const getHomeBanner = async (req, res) => {
   try {
     const settings = await StorefrontSettings.findOne({ key: 'default' })
-      .select('homeBannerImageUrl homeBannerImagePublicId homeBannerImages homeBannerTitle homeBannerText');
+      .select('homeBannerImageUrl homeBannerImagePublicId homeBannerImages homeBannerMobileImages homeBannerTitle homeBannerText');
     const images = settings?.homeBannerImages?.length
       ? settings.homeBannerImages.map((image) => ({
         imageUrl: image.imageUrl || '',
@@ -268,6 +478,10 @@ const getHomeBanner = async (req, res) => {
         : [];
     res.json({
       images,
+      mobileImages: (settings?.homeBannerMobileImages || []).map((image) => ({
+        imageUrl: image.imageUrl || '',
+        imagePublicId: image.imagePublicId || ''
+      })),
       imageUrl: images[0]?.imageUrl || '',
       title: settings?.homeBannerTitle || '',
       text: settings?.homeBannerText || ''
@@ -585,11 +799,18 @@ const getBlogPostSection = async (req, res) => {
     const settings = await StorefrontSettings.findOne({ key: 'default' }).select('blogPostCards');
     const cards = settings?.blogPostCards || [];
     res.json({
-      cards: BLOG_POST_CONTENT.map((content) => {
-        const card = cards.find((item) => item.slot === content.slot);
+      cards: BLOG_POST_CONTENT.map((defaults) => {
+        const card = cards.find((item) => item.slot === defaults.slot);
         return {
-          ...content,
-          imageUrl: card?.imageUrl || ''
+          slot: defaults.slot,
+          title: card?.title || defaults.title,
+          author: card?.author || defaults.author,
+          date: card?.date || defaults.date,
+          text: card?.text || defaults.text,
+          content: card?.content || defaults.text,
+          link: `/blog/${defaults.slot}`,
+          imageUrl: card?.imageUrl || '',
+          videoUrl: card?.videoUrl || ''
         };
       })
     });
@@ -605,40 +826,69 @@ const setBlogPostSection = async (req, res) => {
   try {
     const settings = await StorefrontSettings.findOne({ key: 'default' });
     const currentCards = settings?.blogPostCards || [];
+    const submittedCards = req.body.cards;
+    if (!Array.isArray(submittedCards) || submittedCards.length !== BLOG_POST_CONTENT.length) {
+      return res.status(400).json({ message: 'Submit all three Blog Post entries.' });
+    }
+
     const cards = [];
 
-    for (const content of BLOG_POST_CONTENT) {
-      const { slot } = content;
+    for (const defaults of BLOG_POST_CONTENT) {
+      const { slot } = defaults;
+      const submittedCard = submittedCards.find((item) => item && Number(item.slot) === slot);
       const currentCard = currentCards.find((card) => card.slot === slot);
-      const upload = req.body.uploads?.[`image${slot}`];
+      const title = typeof submittedCard?.title === 'string' ? submittedCard.title.trim() : '';
+      const author = typeof submittedCard?.author === 'string' ? submittedCard.author.trim() : '';
+      const date = typeof submittedCard?.date === 'string' ? submittedCard.date.trim() : '';
+      const text = typeof submittedCard?.text === 'string' ? submittedCard.text.trim() : '';
+      const content = typeof submittedCard?.content === 'string' ? submittedCard.content.trim() : '';
+      const imageUpload = req.body.uploads?.[`image${slot}`];
+      const videoUpload = req.body.uploads?.[`video${slot}`];
 
-      if (!upload && !currentCard?.imageUrl) {
+      if (!title || title.length > 140 || author.length > 100 || date.length > 60
+        || !text || text.length > 500 || !content || content.length > 10000) {
+        return res.status(400).json({
+          message: `Enter a title, short description (up to 500 characters), and article content (up to 10000 characters) for Blog Post ${slot}.`
+        });
+      }
+      if (!imageUpload && !currentCard?.imageUrl) {
         return res.status(400).json({ message: `Choose an image for Blog Post ${slot}.` });
+      }
+      if (!videoUpload && !currentCard?.videoUrl) {
+        return res.status(400).json({ message: `Choose a video for Blog Post ${slot}.` });
       }
 
       cards.push({
         slot,
-        title: content.title,
-        author: content.author,
-        date: content.date,
-        text: content.text,
-        link: content.link,
+        title,
+        author,
+        date,
+        text,
+        content,
+        link: `/blog/${slot}`,
         imageUrl: currentCard?.imageUrl || '',
-        imagePublicId: currentCard?.imagePublicId || ''
+        imagePublicId: currentCard?.imagePublicId || '',
+        videoUrl: currentCard?.videoUrl || '',
+        videoPublicId: currentCard?.videoPublicId || ''
       });
     }
 
     for (const slot of [1, 2, 3]) {
-      const upload = req.body.uploads?.[`image${slot}`];
-      if (!upload) continue;
+      for (const media of [
+        { key: `image${slot}`, folder: 'kyando/blog-posts', fields: ['imageUrl', 'imagePublicId'] },
+        { key: `video${slot}`, folder: 'kyando/blog-post-videos', fields: ['videoUrl', 'videoPublicId'] }
+      ]) {
+        const upload = req.body.uploads?.[media.key];
+        if (!upload) continue;
 
-      const uploaded = verifyDirectUpload(upload, 'kyando/blog-posts');
-      if (!uploaded) {
-        throw uploadValidationError(`Upload Blog Post image ${slot} before saving.`);
+        const uploaded = verifyDirectUpload(upload, media.folder);
+        if (!uploaded) {
+          throw uploadValidationError(`Upload Blog Post media ${slot} before saving.`);
+        }
+        uploads.push({ slot, fields: media.fields, ...uploaded });
+        cards[slot - 1][media.fields[0]] = uploaded.secure_url;
+        cards[slot - 1][media.fields[1]] = uploaded.public_id;
       }
-      uploads.push({ slot, ...uploaded });
-      cards[slot - 1].imageUrl = uploaded.secure_url;
-      cards[slot - 1].imagePublicId = uploaded.public_id;
     }
 
     const savedSettings = await StorefrontSettings.findOneAndUpdate(
@@ -649,11 +899,12 @@ const setBlogPostSection = async (req, res) => {
 
     for (const upload of uploads) {
       const previousCard = currentCards.find((card) => card.slot === upload.slot);
-      if (previousCard?.imagePublicId) {
+      const previousPublicId = previousCard?.[upload.fields[1]];
+      if (previousPublicId) {
         try {
-          await cloudinary.uploader.destroy(previousCard.imagePublicId);
+          await cloudinary.uploader.destroy(previousPublicId, { resource_type: upload.resource_type });
         } catch (cleanupError) {
-          console.error(`Failed to remove previous Blog Post image ${upload.slot}:`, cleanupError);
+          console.error(`Failed to remove previous Blog Post media ${upload.slot}:`, cleanupError);
         }
       }
     }
@@ -665,16 +916,18 @@ const setBlogPostSection = async (req, res) => {
         author: card.author,
         date: card.date,
         text: card.text,
+        content: card.content,
         link: card.link,
-        imageUrl: card.imageUrl
+        imageUrl: card.imageUrl,
+        videoUrl: card.videoUrl
       }))
     });
   } catch (error) {
     await Promise.all(uploads.map(async (upload) => {
       try {
-        await cloudinary.uploader.destroy(upload.public_id);
+        await cloudinary.uploader.destroy(upload.public_id, { resource_type: upload.resource_type });
       } catch (cleanupError) {
-        console.error(`Failed to remove uncommitted Blog Post image ${upload.slot}:`, cleanupError);
+        console.error(`Failed to remove uncommitted Blog Post media ${upload.slot}:`, cleanupError);
       }
     }));
     console.error('Failed to update Blog Post section:', error);
@@ -887,6 +1140,157 @@ const setSiteContent = async (req, res) => {
   }
 };
 
+const designSectionClearConfig = {
+  'most-loved-products': {
+    fields: { mostLovedProducts: [] },
+    media: [{ array: 'mostLovedProducts', id: 'imagePublicId', resourceType: 'image' }]
+  },
+  'hero-videos': {
+    fields: { heroVideos: [], heroMobileVideos: [], heroVideoUrl: '', heroVideoPublicId: '' },
+    media: [
+      { array: 'heroVideos', id: 'videoPublicId', resourceType: 'video' },
+      { array: 'heroMobileVideos', id: 'videoPublicId', resourceType: 'video' },
+      { field: 'heroVideoPublicId', resourceType: 'video' }
+    ]
+  },
+  'hero-mobile-videos': {
+    fields: { heroMobileVideos: [] },
+    media: [{ array: 'heroMobileVideos', id: 'videoPublicId', resourceType: 'video' }]
+  },
+  'gallery-videos': {
+    fields: { galleryVideos: [] },
+    media: [{ array: 'galleryVideos', id: 'videoPublicId', resourceType: 'video' }]
+  },
+  'guide-video': {
+    fields: { guideVideos: [], guideVideoUrl: '', guideVideoPublicId: '' },
+    media: [
+      { array: 'guideVideos', id: 'videoPublicId', resourceType: 'video' },
+      { field: 'guideVideoPublicId', resourceType: 'video' }
+    ]
+  },
+  'home-banner': {
+    fields: {
+      homeBannerImages: [],
+      homeBannerMobileImages: [],
+      homeBannerImageUrl: '',
+      homeBannerImagePublicId: '',
+      homeBannerTitle: '',
+      homeBannerText: ''
+    },
+    media: [
+      { array: 'homeBannerImages', id: 'imagePublicId', resourceType: 'image' },
+      { array: 'homeBannerMobileImages', id: 'imagePublicId', resourceType: 'image' },
+      { field: 'homeBannerImagePublicId', resourceType: 'image' }
+    ]
+  },
+  'home-banner-mobile-images': {
+    fields: { homeBannerMobileImages: [] },
+    media: [{ array: 'homeBannerMobileImages', id: 'imagePublicId', resourceType: 'image' }]
+  },
+  'png-banner': {
+    fields: {
+      pngBannerImageUrl: '',
+      pngBannerImagePublicId: '',
+      pngBannerTitle: '',
+      pngBannerText: '',
+      pngBannerButtonText: 'Explore',
+      pngBannerButtonLink: '/shop'
+    },
+    media: [{ field: 'pngBannerImagePublicId', resourceType: 'image' }]
+  },
+  'category-cards': {
+    fields: { categoryCards: [] },
+    media: [{ array: 'categoryCards', id: 'imagePublicId', resourceType: 'image' }]
+  },
+  discover: {
+    fields: {
+      discoverTitle: '',
+      discoverText: '',
+      discoverButtonText: 'Discover Now',
+      discoverLink: '/shop',
+      discoverImages: []
+    },
+    media: [{ array: 'discoverImages', id: 'imagePublicId', resourceType: 'image' }]
+  },
+  'test-section': {
+    fields: { testSectionCards: [] },
+    media: [{ array: 'testSectionCards', id: 'imagePublicId', resourceType: 'image' }]
+  },
+  'why-choose-bra': {
+    fields: { whyChooseBraImageUrl: '', whyChooseBraImagePublicId: '' },
+    media: [{ field: 'whyChooseBraImagePublicId', resourceType: 'image' }]
+  },
+  'blog-posts': {
+    fields: { blogPostCards: [] },
+    media: [
+      { array: 'blogPostCards', id: 'imagePublicId', resourceType: 'image' },
+      { array: 'blogPostCards', id: 'videoPublicId', resourceType: 'video' }
+    ]
+  },
+  'about-footer': {
+    fields: {
+      aboutTitle: '',
+      aboutText: '',
+      aboutImageUrl: '',
+      aboutImagePublicId: '',
+      contactEmail: '',
+      footerTagline: ''
+    },
+    media: [{ field: 'aboutImagePublicId', resourceType: 'image' }]
+  }
+};
+
+const clearDesignSection = async (req, res) => {
+  const section = designSectionClearConfig[req.params.section];
+  if (!section) {
+    return res.status(400).json({ message: 'Choose a valid website design section to clear.' });
+  }
+
+  try {
+    const settings = await StorefrontSettings.findOne({ key: 'default' });
+    const media = new Map();
+    for (const descriptor of section.media) {
+      if (descriptor.field && settings?.[descriptor.field]) {
+        media.set(`${descriptor.resourceType}:${settings[descriptor.field]}`, {
+          publicId: settings[descriptor.field],
+          resourceType: descriptor.resourceType
+        });
+      }
+      if (descriptor.array) {
+        for (const item of settings?.[descriptor.array] || []) {
+          const publicId = item[descriptor.id];
+          if (publicId) {
+            media.set(`${descriptor.resourceType}:${publicId}`, {
+              publicId,
+              resourceType: descriptor.resourceType
+            });
+          }
+        }
+      }
+    }
+
+    for (const asset of media.values()) {
+      const result = await cloudinary.uploader.destroy(asset.publicId, {
+        resource_type: asset.resourceType
+      });
+      if (!['ok', 'not found'].includes(result.result)) {
+        console.error(`Cloudinary did not confirm deletion of ${asset.resourceType} ${asset.publicId}:`, result);
+        return res.status(502).json({ message: 'Could not remove all uploaded media for this section. The section was not cleared.' });
+      }
+    }
+
+    await StorefrontSettings.findOneAndUpdate(
+      { key: 'default' },
+      { $set: section.fields },
+      { upsert: true, runValidators: true }
+    );
+    res.json({ section: req.params.section, message: 'Section content and uploaded media cleared.' });
+  } catch (error) {
+    console.error(`Failed to clear website design section ${req.params.section}:`, error);
+    res.status(500).json({ message: `Could not clear this section: ${error.message}` });
+  }
+};
+
 const setCategoryCards = async (req, res) => {
   const keys = ['bra', 'panties'];
   const uploads = [];
@@ -977,11 +1381,102 @@ const setCategoryCards = async (req, res) => {
   }
 };
 
+const getPngBanner = async (req, res) => {
+  try {
+    const settings = await StorefrontSettings.findOne({ key: 'default' })
+      .select('pngBannerImageUrl pngBannerImagePublicId pngBannerTitle pngBannerText pngBannerButtonText pngBannerButtonLink');
+    res.json({
+      imageUrl: settings?.pngBannerImageUrl || '',
+      imagePublicId: settings?.pngBannerImagePublicId || '',
+      title: settings?.pngBannerTitle || '',
+      text: settings?.pngBannerText || '',
+      buttonText: settings?.pngBannerButtonText || 'Explore',
+      buttonLink: settings?.pngBannerButtonLink || '/shop'
+    });
+  } catch (error) {
+    console.error('Failed to load PNG banner:', error);
+    res.status(500).json({ message: 'Could not load the PNG banner.' });
+  }
+};
+
+const setPngBanner = async (req, res) => {
+  const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+  const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
+  const buttonText = typeof req.body.buttonText === 'string' ? req.body.buttonText.trim() : 'Explore';
+  const buttonLink = typeof req.body.buttonLink === 'string' ? req.body.buttonLink.trim() : '/shop';
+  let uploaded = null;
+
+  try {
+    if (!title || !text) {
+      return res.status(400).json({ message: 'Enter a PNG banner heading and description.' });
+    }
+    if (title.length > 120 || text.length > 500 || buttonText.length > 40) {
+      return res.status(400).json({ message: 'The heading must be 120 characters or less, the description 500 characters or less, and the button text 40 characters or less.' });
+    }
+
+    const previous = await StorefrontSettings.findOne({ key: 'default' });
+    if (req.body.upload) {
+      uploaded = verifyDirectUpload(req.body.upload, 'kyando/png-banner');
+      if (!uploaded) {
+        throw uploadValidationError('Upload a valid PNG banner image.');
+      }
+    }
+    if (!uploaded && !previous?.pngBannerImageUrl) {
+      return res.status(400).json({ message: 'Choose a photo for the PNG banner.' });
+    }
+
+    const imageUrl = uploaded?.secure_url || previous?.pngBannerImageUrl || '';
+    const imagePublicId = uploaded?.public_id || previous?.pngBannerImagePublicId || '';
+    const settings = await StorefrontSettings.findOneAndUpdate(
+      { key: 'default' },
+      {
+        $set: {
+          pngBannerImageUrl: imageUrl,
+          pngBannerImagePublicId: imagePublicId,
+          pngBannerTitle: title,
+          pngBannerText: text,
+          pngBannerButtonText: buttonText || 'Explore',
+          pngBannerButtonLink: buttonLink || '/shop'
+        }
+      },
+      { new: true, upsert: true, runValidators: true }
+    );
+
+    if (uploaded && previous?.pngBannerImagePublicId) {
+      try {
+        await cloudinary.uploader.destroy(previous.pngBannerImagePublicId);
+      } catch (cleanupError) {
+        console.error('Failed to remove previous PNG banner image:', cleanupError);
+      }
+    }
+
+    res.json({
+      imageUrl: settings.pngBannerImageUrl,
+      imagePublicId: settings.pngBannerImagePublicId,
+      title: settings.pngBannerTitle,
+      text: settings.pngBannerText,
+      buttonText: settings.pngBannerButtonText,
+      buttonLink: settings.pngBannerButtonLink
+    });
+  } catch (error) {
+    if (uploaded?.public_id) {
+      try {
+        await cloudinary.uploader.destroy(uploaded.public_id);
+      } catch (cleanupError) {
+        console.error('Failed to remove uncommitted PNG banner image:', cleanupError);
+      }
+    }
+    console.error('Failed to update PNG banner:', error);
+    res.status(error.status || 500).json({ message: `Could not save the PNG banner: ${error.message}` });
+  }
+};
+
 const setHomeBanner = async (req, res) => {
   const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
   const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
   const uploads = [];
   let previousImages = [];
+  let previousMobileImages = [];
   try {
     if (!title || !text) {
       return res.status(400).json({ message: 'Enter a banner heading and description.' });
@@ -1002,6 +1497,10 @@ const setHomeBanner = async (req, res) => {
           imagePublicId: previousSettings.homeBannerImagePublicId || ''
         }]
         : [];
+    previousMobileImages = previousSettings?.homeBannerMobileImages?.map((image) => ({
+      imageUrl: image.imageUrl || '',
+      imagePublicId: image.imagePublicId || ''
+    })) || [];
 
     for (let index = 0; index < 3; index += 1) {
       if (!req.body.uploads?.[`image${index + 1}`] && !previousImages[index]?.imageUrl) {
@@ -1018,10 +1517,28 @@ const setHomeBanner = async (req, res) => {
         if (!uploaded) {
           throw uploadValidationError(`Upload homepage slideshow image ${index + 1} before saving.`);
         }
-        uploads.push({ index, ...uploaded });
+        uploads.push({ index, variant: 'desktop', ...uploaded });
         images.push({ imageUrl: uploaded.secure_url, imagePublicId: uploaded.public_id });
       } else if (previousImage?.imageUrl) {
         images.push(previousImage);
+      }
+    }
+
+    const mobileImages = [];
+    for (let index = 0; index < 3; index += 1) {
+      const upload = req.body.uploads?.[`mobileImage${index + 1}`];
+      const previousImage = previousMobileImages[index];
+      if (upload) {
+        const uploaded = verifyDirectUpload(upload, 'kyando/home-banner-mobile');
+        if (!uploaded) {
+          throw uploadValidationError(`Upload phone slideshow image ${index + 1} before saving.`);
+        }
+        uploads.push({ index, variant: 'mobile', ...uploaded });
+        mobileImages.push({ imageUrl: uploaded.secure_url, imagePublicId: uploaded.public_id });
+      } else if (previousImage?.imageUrl) {
+        mobileImages.push(previousImage);
+      } else {
+        mobileImages.push({ imageUrl: '', imagePublicId: '' });
       }
     }
 
@@ -1030,6 +1547,7 @@ const setHomeBanner = async (req, res) => {
       {
         $set: {
           homeBannerImages: images,
+          homeBannerMobileImages: mobileImages,
           homeBannerImageUrl: images[0].imageUrl,
           homeBannerImagePublicId: images[0].imagePublicId,
           homeBannerTitle: title,
@@ -1040,18 +1558,25 @@ const setHomeBanner = async (req, res) => {
     );
 
     for (const upload of uploads) {
-      const previousImage = previousImages[upload.index];
+      const previousImage = upload.variant === 'mobile'
+        ? previousMobileImages[upload.index]
+        : previousImages[upload.index];
       if (previousImage?.imagePublicId) {
         try {
           await cloudinary.uploader.destroy(previousImage.imagePublicId);
         } catch (cleanupError) {
-          console.error(`Failed to remove previous homepage banner image ${upload.index + 1}:`, cleanupError);
+          const imageType = upload.variant === 'mobile' ? 'phone' : 'desktop';
+          console.error(`Failed to remove previous ${imageType} homepage banner image ${upload.index + 1}:`, cleanupError);
         }
       }
     }
 
     res.json({
       images: settings.homeBannerImages.map((image) => ({
+        imageUrl: image.imageUrl,
+        imagePublicId: image.imagePublicId
+      })),
+      mobileImages: settings.homeBannerMobileImages.map((image) => ({
         imageUrl: image.imageUrl,
         imagePublicId: image.imagePublicId
       })),
@@ -1064,7 +1589,8 @@ const setHomeBanner = async (req, res) => {
       try {
         await cloudinary.uploader.destroy(upload.public_id);
       } catch (cleanupError) {
-        console.error(`Failed to remove an uncommitted homepage banner image ${upload.index + 1}:`, cleanupError);
+        const imageType = upload.variant === 'mobile' ? 'phone' : 'desktop';
+        console.error(`Failed to remove an uncommitted ${imageType} homepage banner image ${upload.index + 1}:`, cleanupError);
       }
     }));
     console.error('Failed to update home banner:', error);
@@ -1129,12 +1655,18 @@ module.exports = {
   createUploadSignature,
   getHeroVideo,
   setHeroVideoSlot,
+  setHeroMobileVideoSlot,
   setHeroVideo,
   getGalleryVideos,
   setGalleryVideo,
   deleteGalleryVideo,
+  getGuideVideo,
+  setGuideVideo,
+  deleteGuideVideo,
   getHomeBanner,
   setHomeBanner,
+  getPngBanner,
+  setPngBanner,
   getDiscoverSection,
   setDiscoverSection,
   getTestSection,
@@ -1145,6 +1677,7 @@ module.exports = {
   setBlogPostSection,
   getSiteContent,
   setSiteContent,
+  clearDesignSection,
   getCategoryCards,
   setCategoryCards,
   getMostLovedProducts,

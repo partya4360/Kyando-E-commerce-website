@@ -7,40 +7,44 @@ import Icon from './Icon.jsx';
 export default function Navbar() {
   const { user, logout } = useContext(AuthContext);
   const { items } = useContext(CartContext);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [openPanel, setOpenPanel] = useState(null);
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
   const category = new URLSearchParams(location.search).get('category')?.toLowerCase();
   const count = items.reduce((total, item) => total + item.qty, 0);
+  const menuOpen = openPanel === 'menu';
+  const accountMenuOpen = openPanel === 'account';
+  const searchOpen = openPanel === 'search';
+  const closePanel = () => setOpenPanel(null);
+  const togglePanel = (panel) => setOpenPanel((current) => current === panel ? null : panel);
 
   const submitSearch = (event) => {
     event.preventDefault();
     navigate(`/shop?search=${encodeURIComponent(search.trim())}`);
-    setSearchOpen(false);
-    setMenuOpen(false);
+    closePanel();
   };
+
+  const toggleTheme = () => document.documentElement.classList.toggle('dark-theme');
 
   return (
     <header className="navbar">
-      <Link className="navbar-brand" to="/" aria-label="Kyando home">KYANDO<sup>®</sup></Link>
+      <Link className="navbar-brand" to="/" aria-label="Kyando home" onClick={closePanel}>KYANDO<sup>®</sup></Link>
       <nav className={`navbar-navigation${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
-        <NavLink to="/" end onClick={() => setMenuOpen(false)}>Home</NavLink>
-        <Link className={category === 'bra' ? 'active' : ''} to="/shop?category=Bra" onClick={() => setMenuOpen(false)}>Bras</Link>
-        <Link className={category === 'panties' ? 'active' : ''} to="/shop?category=Panties" onClick={() => setMenuOpen(false)}>Panties</Link>
-        <NavLink to="/about" onClick={() => setMenuOpen(false)}>About Us</NavLink>
-        <NavLink to="/shop" onClick={() => setMenuOpen(false)}>Blog</NavLink>
-        <Link to="/about#contact" onClick={() => setMenuOpen(false)}>Contact</Link>
-        {user?.role === 'admin' && <NavLink to="/admin" onClick={() => setMenuOpen(false)}>Admin Control</NavLink>}
+        <NavLink to="/" end onClick={closePanel}>Home</NavLink>
+        <Link className={category === 'bra' ? 'active' : ''} to="/shop?category=Bra" onClick={closePanel}>Bras</Link>
+        <Link className={category === 'panties' ? 'active' : ''} to="/shop?category=Panties" onClick={closePanel}>Panties</Link>
+        <NavLink to="/about" onClick={closePanel}>About Us</NavLink>
+        <NavLink to="/shop" onClick={closePanel}>Blog</NavLink>
+        <Link to="/about#contact" onClick={closePanel}>Contact</Link>
+        {user?.role === 'admin' && <NavLink to="/admin" onClick={closePanel}>Admin Control</NavLink>}
       </nav>
       <div className="navbar-actions">
         <button
           className="icon-button moon-button"
           type="button"
           aria-label="Toggle dark theme"
-          onClick={() => document.documentElement.classList.toggle('dark-theme')}
+          onClick={() => { toggleTheme(); closePanel(); }}
         >
           <Icon name="moon" />
         </button>
@@ -49,7 +53,7 @@ export default function Navbar() {
           type="button"
           aria-label="Search"
           aria-expanded={searchOpen}
-          onClick={() => setSearchOpen((open) => !open)}
+          onClick={() => togglePanel('search')}
         >
           <Icon name="search" />
         </button>
@@ -72,19 +76,28 @@ export default function Navbar() {
             aria-label="Account options"
             aria-expanded={accountMenuOpen}
             aria-controls="account-menu"
-            onClick={() => setAccountMenuOpen((open) => !open)}
+            onClick={() => togglePanel('account')}
           >
             <Icon name="user" />
           </button>
           {accountMenuOpen && (
             <nav className="account-menu" id="account-menu" aria-label="Account options">
-              {user && <Link to="/profile" onClick={() => setAccountMenuOpen(false)}>My profile</Link>}
-              <Link to="/login" onClick={() => setAccountMenuOpen(false)}>User login</Link>
-              <Link to="/admin-login" onClick={() => setAccountMenuOpen(false)}>Admin login</Link>
+              {user && <Link to="/profile" onClick={closePanel}>My profile</Link>}
+              {user && (
+                <button
+                  className="account-menu-logout"
+                  type="button"
+                  onClick={() => { logout(); closePanel(); navigate('/'); }}
+                >
+                  Logout
+                </button>
+              )}
+              {!user && <Link to="/login" onClick={closePanel}>User login</Link>}
+              {!user && <Link to="/admin-login" onClick={closePanel}>Admin login</Link>}
             </nav>
           )}
         </div>
-        <Link className="icon-button bag-button" to="/cart" aria-label={`Shopping bag, ${count} items`}>
+        <Link className="icon-button bag-button" to="/cart" aria-label={`Shopping bag, ${count} items`} onClick={closePanel}>
           <Icon name="bag" />
           {count > 0 && <span className="cart-count">{count}</span>}
         </Link>
@@ -92,7 +105,7 @@ export default function Navbar() {
           <button
             className="logout-button"
             type="button"
-            onClick={() => { logout(); navigate('/'); }}
+            onClick={() => { logout(); closePanel(); navigate('/'); }}
           >
             Logout
           </button>
@@ -102,7 +115,7 @@ export default function Navbar() {
           type="button"
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
+          onClick={() => togglePanel('menu')}
         >
           <Icon name={menuOpen ? 'close' : 'menu'} />
         </button>

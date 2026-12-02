@@ -4,7 +4,12 @@ export default function TestSection({ cards = [] }) {
 
   return (
     <section className="test-section" aria-label="Test Section">
-      <div className="test-section-grid">
+      <div
+        className="test-section-grid"
+        role="region"
+        aria-label="Swipe to browse Test Section images"
+        tabIndex={0}
+      >
         {visibleCards.map((card) => (
           <article className="test-section-card" key={card.slot}>
             <img src={card.imageUrl} alt="" loading="lazy" />

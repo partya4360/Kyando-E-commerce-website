@@ -20,6 +20,8 @@
 .account-menu { position: absolute; top: calc(100% + 12px); right: -12px; z-index: 30; display: grid; min-width: 155px; padding: 6px; background: var(--page); border: 1px solid var(--line); box-shadow: 0 8px 22px #00000018; }
 .account-menu a { padding: 10px 12px; font-size: 12px; white-space: nowrap; }
 .account-menu a:hover, .account-menu a:focus-visible { background: var(--soft); }
+.account-menu-logout { display: none; width: 100%; padding: 10px 12px; color: inherit; background: transparent; border: 0; font-size: 12px; text-align: left; white-space: nowrap; }
+.account-menu-logout:hover, .account-menu-logout:focus-visible { background: var(--soft); }
 .logout-button { padding: 6px 10px; background: transparent; border: 1px solid currentColor; font-size: 12px; }
 .menu-toggle { display: none; }
 @media (max-width: 1120px) {
@@ -38,12 +40,14 @@
   .navbar-navigation a::after { display: none; }
   .menu-toggle { display: inline-flex; }
   .logout-button { display: none; }
+  .account-menu-logout { display: block; }
 }
 @media (max-width: 480px) {
   .navbar { padding: 12px 14px; }
   .navbar-brand { font-size: 29px; }
   .navbar-actions { gap: 6px; }
   .icon-button { width: 26px; }
-  .icon-button svg { width: 21px; height: 21px; }
-  .moon-button { display: none; }
+  .icon-button svg { width: 23px; height: 23px; }
+  .moon-button { display: inline-flex; order: 1; }
+  .menu-toggle { order: 2; }
 }

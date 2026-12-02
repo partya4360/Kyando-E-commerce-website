@@ -6,6 +6,7 @@ import {
   About,
   AdminLogin,
   Admin,
+  BlogPostPage,
   Cart,
   Checkout,
   Home,
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/shop" element={<Shop />} />
           <Route path="/products/:id" element={<ProductDetail />} />
+          <Route path="/blog/:slot" element={<BlogPostPage />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/login" element={<Login />} />
