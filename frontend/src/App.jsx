@@ -1,4 +1,5 @@
-import { Route, Routes } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import SakhiChat from './components/SakhiChat.jsx';
@@ -21,10 +22,33 @@ import {
 } from './pages/StorePages.jsx';
 
 export default function App() {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const mainRef = useRef(null);
+  const previousLocation = useRef({ key: location.key, pathname: location.pathname });
+
+  useEffect(() => {
+    const isHistoryNavigation = navigationType === 'POP'
+      && previousLocation.current.key !== location.key;
+    const isNewPage = previousLocation.current.pathname !== location.pathname;
+    previousLocation.current = { key: location.key, pathname: location.pathname };
+    if (!isHistoryNavigation && !isNewPage) return undefined;
+
+    const main = mainRef.current;
+    if (!main) return undefined;
+    main.classList.remove('is-route-transitioning');
+    void main.offsetWidth;
+    main.classList.add('is-route-transitioning');
+    const timeout = window.setTimeout(() => {
+      main.classList.remove('is-route-transitioning');
+    }, 240);
+    return () => window.clearTimeout(timeout);
+  }, [location.key, location.pathname, navigationType]);
+
   return (
     <div className="app-shell">
       <Navbar />
-      <main className="main-content">
+      <main className="main-content" ref={mainRef}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/shop" element={<Shop />} />

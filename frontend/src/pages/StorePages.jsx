@@ -2003,23 +2003,23 @@ export function Admin() {
               key={video.slot}
               onSubmit={(event) => saveHeroVideo(event, video.slot)}
             >
-              <h3>Hero video {video.slot}</h3>
+              <div className="admin-gallery-video-card-heading">
+                <h3>Hero video {video.slot}</h3>
+                {video.videoUrl && (
+                  <button
+                    className="admin-gallery-video-delete"
+                    type="button"
+                    onClick={() => deleteHeroVideo(video.slot)}
+                    disabled={heroVideoBusySlot !== null}
+                    aria-label={`Delete hero video ${video.slot}`}
+                    title={`Delete hero video ${video.slot}`}
+                  >
+                    <Icon name="trash" />
+                  </button>
+                )}
+              </div>
               {video.videoUrl
-                ? (
-                  <div className="admin-hero-video-preview-wrap">
-                    <video className="admin-gallery-video-preview" src={video.videoUrl} controls controlsList="nodownload" preload="metadata" />
-                    <button
-                      className="admin-gallery-video-delete admin-hero-video-delete"
-                      type="button"
-                      onClick={() => deleteHeroVideo(video.slot)}
-                      disabled={heroVideoBusySlot !== null}
-                      aria-label={`Delete hero video ${video.slot}`}
-                      title={`Delete hero video ${video.slot}`}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  </div>
-                )
+                ? <video className="admin-gallery-video-preview" src={video.videoUrl} controls controlsList="nodownload" preload="metadata" />
                 : <p>No video added yet.</p>}
               <label>
                 {video.videoUrl ? 'Replace video' : 'Add video'}
@@ -2053,23 +2053,23 @@ export function Admin() {
               key={video.slot}
               onSubmit={(event) => saveHeroMobileVideo(event, video.slot)}
             >
-              <h3>Phone hero video {video.slot}</h3>
+              <div className="admin-gallery-video-card-heading">
+                <h3>Phone hero video {video.slot}</h3>
+                {video.videoUrl && (
+                  <button
+                    className="admin-gallery-video-delete"
+                    type="button"
+                    onClick={() => deleteHeroMobileVideo(video.slot)}
+                    disabled={heroMobileVideoBusySlot !== null}
+                    aria-label={`Delete phone hero video ${video.slot}`}
+                    title={`Delete phone hero video ${video.slot}`}
+                  >
+                    <Icon name="trash" />
+                  </button>
+                )}
+              </div>
               {video.videoUrl
-                ? (
-                  <div className="admin-hero-video-preview-wrap">
-                    <video className="admin-gallery-video-preview" src={video.videoUrl} controls controlsList="nodownload" preload="metadata" />
-                    <button
-                      className="admin-gallery-video-delete admin-hero-video-delete"
-                      type="button"
-                      onClick={() => deleteHeroMobileVideo(video.slot)}
-                      disabled={heroMobileVideoBusySlot !== null}
-                      aria-label={`Delete phone hero video ${video.slot}`}
-                      title={`Delete phone hero video ${video.slot}`}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  </div>
-                )
+                ? <video className="admin-gallery-video-preview" src={video.videoUrl} controls controlsList="nodownload" preload="metadata" />
                 : <p>No phone video added yet.</p>}
               <label>
                 {video.videoUrl ? 'Replace phone video' : 'Add phone video'}

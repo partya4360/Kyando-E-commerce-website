@@ -46,9 +46,6 @@
 .admin-gallery-video-delete svg { width: 16px; height: 16px; }
 .admin-gallery-video-card p { color: var(--muted); font-size: 11px; }
 .admin-gallery-video-preview { width: 100%; aspect-ratio: 9 / 13; margin-bottom: 10px; background: #111; object-fit: cover; }
-.admin-hero-video-preview-wrap { position: relative; margin-bottom: 10px; }
-.admin-hero-video-preview-wrap .admin-gallery-video-preview { margin-bottom: 0; }
-.admin-hero-video-delete { position: absolute; z-index: 1; top: 8px; right: 8px; box-shadow: 0 2px 8px #00000050; }
 .admin-gallery-video-card label { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; font-size: 11px; font-weight: 600; }
 .admin-gallery-video-card input { width: 100%; font-size: 10px; }
 .admin-gallery-video-card .button { width: 100%; padding-inline: 8px; font-size: 10px; }
