@@ -1,5 +1,6 @@
 const Order = require('../models/orders');
 const StorefrontSettings = require('../models/storefrontSettings');
+const { waitUntil } = require('@vercel/functions');
 const sendEmail = require('../utils/sendEmail');
 const createInvoiceImages = require('../utils/createInvoiceImages');
 const getGuideVideoEmailSection = require('../utils/guideVideoEmailSection');
@@ -137,21 +138,25 @@ const createOrder = async (req, res) => {
       <p>Best Regards,<br/><b>Kyando Team</b></p>
     `;
 
-    let emailSent = false;
-    let emailErrorReason = null;
-    try {
-      await sendEmail({
+    const emailPromise = sendEmail({
         email: req.user.email,
         subject: 'Your Kyando order was created successfully',
         message
+      }).then(() => ({ emailSent: true, emailError: null })).catch((emailError) => {
+        console.error(`Failed to send order confirmation to ${req.user.email}:`, emailError.message);
+        return { emailSent: false, emailError: getEmailFailureReason(emailError) };
       });
-      emailSent = true;
-    } catch (emailError) {
-      console.error(`Failed to send order confirmation to ${req.user.email}:`, emailError.message);
-      emailErrorReason = getEmailFailureReason(emailError);
+
+    if (process.env.VERCEL) {
+      waitUntil(emailPromise);
+      return res.status(201).json({
+        message: 'Order created successfully.',
+        emailPending: true
+      });
     }
 
-    res.status(201).json({ message: 'Order created successfully.', emailSent, emailError: emailErrorReason });
+    const emailResult = await emailPromise;
+    res.status(201).json({ message: 'Order created successfully.', ...emailResult });
   } catch (error) {
     console.error('Failed to create order:', error);
     res.status(500).json({ message: 'Error creating order.' });

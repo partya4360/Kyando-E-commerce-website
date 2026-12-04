@@ -46,6 +46,9 @@
 .admin-gallery-video-delete svg { width: 16px; height: 16px; }
 .admin-gallery-video-card p { color: var(--muted); font-size: 11px; }
 .admin-gallery-video-preview { width: 100%; aspect-ratio: 9 / 13; margin-bottom: 10px; background: #111; object-fit: cover; }
+.admin-hero-video-preview-wrap { position: relative; margin-bottom: 10px; }
+.admin-hero-video-preview-wrap .admin-gallery-video-preview { margin-bottom: 0; }
+.admin-hero-video-delete { position: absolute; z-index: 1; top: 8px; right: 8px; box-shadow: 0 2px 8px #00000050; }
 .admin-gallery-video-card label { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; font-size: 11px; font-weight: 600; }
 .admin-gallery-video-card input { width: 100%; font-size: 10px; }
 .admin-gallery-video-card .button { width: 100%; padding-inline: 8px; font-size: 10px; }
@@ -157,6 +160,57 @@
 .blog-post-detail-video { display: block; width: 100%; max-height: 72svh; margin: 30px 0; background: #111; border-radius: 8px; }
 .blog-post-video-placeholder { display: grid; min-height: 220px; margin: 30px 0; padding: 24px; color: var(--muted); background: var(--soft); border-radius: 8px; font-size: 14px; place-items: center; }
 .blog-post-detail-content { color: var(--ink); font-size: 16px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.home-page-skeleton { padding-bottom: 72px; }
+.home-skeleton-hero { display: flex; width: calc(100% - clamp(32px, 8vw, 112px)); min-height: clamp(560px, 82svh, 1000px); align-items: center; margin: 0 auto 34px; padding: clamp(34px, 7vw, 92px); background: var(--soft); border-radius: 6px; }
+.home-skeleton-hero-copy { width: min(480px, 55%); }
+.home-skeleton-hero-copy .skeleton { background: linear-gradient(90deg, #e4e6df 25%, #f0f1ed 45%, #e4e6df 65%); background-size: 200% 100%; }
+.home-skeleton-hero-copy .skeleton-title { height: clamp(42px, 6.5vw, 78px); }
+.home-skeleton-products { min-height: 390px; }
+.home-skeleton-heading { display: flex; flex-direction: column; align-items: center; margin: 0 auto 22px; }
+.home-skeleton-heading .skeleton-line-short { width: 110px; }
+.home-skeleton-heading .skeleton-title { width: 250px; height: 30px; margin: 0; }
+.home-skeleton-products .loved-product-image { width: 100%; }
+.home-skeleton-products .loved-product-details .skeleton { margin-bottom: 8px; }
+.home-skeleton-banner { width: min(100%, 1334px); min-height: clamp(360px, 43vw, 585px); margin: 0 auto 64px; border-radius: 6px; }
+.home-skeleton-png-banner { display: flex; width: min(100%, 1334px); min-height: clamp(500px, 52vw, 700px); flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; margin: 0 auto 64px; padding-bottom: 34px; }
+.home-skeleton-png-art { width: 100%; height: clamp(400px, 43vw, 580px); }
+.home-skeleton-png-banner .skeleton-line { width: min(70%, 600px); }
+.home-skeleton-categories { margin-bottom: 54px; }
+.home-skeleton-category { min-height: clamp(340px, 42vw, 650px); border-radius: 6px; }
+.home-skeleton-video-gallery { margin-bottom: 58px; }
+.home-skeleton-video-heading { margin-bottom: 18px; }
+.home-skeleton-video-heading .skeleton-title { height: 32px; }
+.home-skeleton-video-track { display: flex; gap: 18px; overflow: hidden; }
+.home-skeleton-video-card { flex: 0 0 clamp(190px, 22vw, 300px); aspect-ratio: 9 / 16; border-radius: 8px; }
+.home-skeleton-discover { background: var(--soft); }
+.home-skeleton-discover-copy { width: min(100%, 470px); }
+.home-skeleton-discover-copy .skeleton-title { height: 42px; }
+.home-skeleton-discover-art { width: 100%; height: clamp(350px, 42vw, 560px); }
+.home-skeleton-cards { margin-bottom: 70px; }
+.home-skeleton-test-card { width: 100%; aspect-ratio: 4 / 4.7; border-radius: 6px; }
+.home-skeleton-why { background: var(--soft); }
+.home-skeleton-why-image { width: 100%; min-height: 320px; max-height: 430px; }
+.home-skeleton-benefits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 22px; }
+.home-skeleton-benefits .skeleton-line { margin-bottom: 8px; }
+.home-skeleton-guide .skeleton-title { height: 32px; }
+.home-skeleton-guide-video { width: 100%; aspect-ratio: 16 / 9; }
+.home-skeleton-blog-card { width: 100%; aspect-ratio: 1 / 1.45; border-radius: 6px; }
+.product-grid-skeleton { margin-top: 0; }
+.product-card-skeleton { min-width: 0; }
+.product-photo-skeleton { width: 100%; aspect-ratio: 4 / 5; }
+.product-card-skeleton .product-card-info { padding-top: 14px; }
+.product-card-skeleton .skeleton-line { margin-bottom: 8px; }
+.product-detail-skeleton .skeleton-breadcrumb { width: 150px; margin: 0 0 23px; }
+.detail-image-skeleton { width: 100%; aspect-ratio: 4 / 5; }
+.thumbnail-skeleton { flex: 0 0 65px; width: 65px; aspect-ratio: 1; }
+.product-detail-skeleton .detail-info { align-items: flex-start; }
+.product-detail-skeleton .skeleton-title { width: 88%; height: 48px; }
+.product-detail-skeleton .skeleton-line-price { height: 22px; }
+.blog-post-skeleton .skeleton-title { height: clamp(36px, 5vw, 58px); margin-top: 20px; }
+.blog-post-media-skeleton { width: 100%; aspect-ratio: 16 / 9; margin: 30px 0; }
+.about-page-skeleton { min-height: 520px; }
+.about-page-skeleton .skeleton-title { height: 52px; }
+.about-image-skeleton { width: 100%; max-height: 430px; aspect-ratio: 16 / 8; margin: 24px 0; }
 .hero-copy { position: relative; z-index: 2; max-width: 560px; }
 .hero-copy .section-kicker { color: #e6eadf; }
 .hero-copy h1 { max-width: 540px; margin-bottom: 18px; color: white; font-size: clamp(42px, 6.5vw, 78px); line-height: .99; }
@@ -524,6 +578,8 @@ th { color: var(--muted); font-size: 10px; letter-spacing: .1em; text-transform:
   .why-choose-bra-image { min-height: 220px; max-height: 330px; }
   .why-choose-bra-content h2 { margin-bottom: 18px; font-size: 32px; }
   .why-choose-bra-benefits { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+  .home-skeleton-why-image { min-height: 220px; max-height: 330px; }
+  .home-skeleton-benefits { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
   .why-choose-bra-benefits h3, .why-choose-bra-benefits p { font-size: 12px; }
   .blog-post-section { margin-bottom: 48px; }
   .blog-post-grid { display: flex; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }

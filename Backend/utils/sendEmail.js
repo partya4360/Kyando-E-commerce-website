@@ -13,6 +13,9 @@ const sendEmail = async ({ email, subject, message, attachments = [] }) => {
 
   const transporter = nodemailer.createTransport({
     service: 'gmail',
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
     auth: {
       user: emailUser,
       pass: emailPass,

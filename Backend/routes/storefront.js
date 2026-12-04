@@ -5,6 +5,8 @@ const {
   createUploadSignature,
   getHeroVideo,
   setHeroVideoSlot,
+  deleteHeroVideoSlot,
+  deleteHeroMobileVideoSlot,
   setHeroMobileVideoSlot,
   setHeroVideo,
   getGalleryVideos,
@@ -58,6 +60,14 @@ router.put('/hero-videos/:slot', protect, admin, (req, res, next) => {
 
   next();
 }, setHeroVideoSlot);
+router.delete('/hero-videos/:slot', protect, admin, (req, res, next) => {
+  const slot = Number(req.params.slot);
+  if (!Number.isInteger(slot) || slot < 1 || slot > 4) {
+    return res.status(400).json({ message: 'Choose a hero video slot from 1 to 4.' });
+  }
+
+  next();
+}, deleteHeroVideoSlot);
 router.put('/hero-mobile-videos/:slot', protect, admin, (req, res, next) => {
   const slot = Number(req.params.slot);
   if (!Number.isInteger(slot) || slot < 1 || slot > 4) {
@@ -66,6 +76,14 @@ router.put('/hero-mobile-videos/:slot', protect, admin, (req, res, next) => {
 
   next();
 }, setHeroMobileVideoSlot);
+router.delete('/hero-mobile-videos/:slot', protect, admin, (req, res, next) => {
+  const slot = Number(req.params.slot);
+  if (!Number.isInteger(slot) || slot < 1 || slot > 4) {
+    return res.status(400).json({ message: 'Choose a phone hero video slot from 1 to 4.' });
+  }
+
+  next();
+}, deleteHeroMobileVideoSlot);
 router.put('/gallery-videos/:slot', protect, admin, (req, res, next) => {
   const slot = Number(req.params.slot);
   if (!Number.isInteger(slot) || slot < 1 || slot > 10) {

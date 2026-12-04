@@ -178,6 +178,93 @@ const setHeroVideoSlot = async (req, res) => {
   }
 };
 
+const deleteHeroVideoSlot = async (req, res) => {
+  const slot = Number(req.params.slot);
+  if (!Number.isInteger(slot) || slot < 1 || slot > 4) {
+    return res.status(400).json({ message: 'Choose a hero video slot from 1 to 4.' });
+  }
+
+  try {
+    const settings = await StorefrontSettings.findOne({ key: 'default' })
+      .select('heroVideoUrl heroVideoPublicId heroVideos heroMobileVideos');
+    const video = settings?.heroVideos?.find((item) => item.slot === slot);
+    const legacyVideoUrl = slot === 1 ? settings?.heroVideoUrl : '';
+    const publicId = video?.videoPublicId
+      || (slot === 1 ? settings?.heroVideoPublicId : '');
+
+    if (!video?.videoUrl && !legacyVideoUrl && !publicId) {
+      return res.status(404).json({ message: `Hero video ${slot} was not found.` });
+    }
+
+    const publicIdInUse = publicId && [
+      ...(settings?.heroVideos || []).filter((item) => item.slot !== slot),
+      ...(settings?.heroMobileVideos || []),
+      ...(slot !== 1 && settings?.heroVideoPublicId
+        ? [{ videoPublicId: settings.heroVideoPublicId }]
+        : [])
+    ].some((item) => item.videoPublicId === publicId);
+
+    if (publicId && !publicIdInUse) {
+      const result = await cloudinary.uploader.destroy(publicId, { resource_type: 'video' });
+      if (!['ok', 'not found'].includes(result.result)) {
+        console.error(`Cloudinary did not confirm deletion of hero video ${slot}:`, result);
+        return res.status(502).json({ message: `Could not delete hero video ${slot} from media storage.` });
+      }
+    }
+
+    const update = { $pull: { heroVideos: { slot } } };
+    if (slot === 1) {
+      update.$set = { heroVideoUrl: '', heroVideoPublicId: '' };
+    }
+    await StorefrontSettings.updateOne({ key: 'default' }, update, { runValidators: true });
+
+    res.json({ slot, message: `Hero video ${slot} deleted successfully.` });
+  } catch (error) {
+    console.error(`Failed to delete hero video ${slot}:`, error);
+    res.status(500).json({ message: `Could not delete hero video ${slot}: ${error.message}` });
+  }
+};
+
+const deleteHeroMobileVideoSlot = async (req, res) => {
+  const slot = Number(req.params.slot);
+  if (!Number.isInteger(slot) || slot < 1 || slot > 4) {
+    return res.status(400).json({ message: 'Choose a phone hero video slot from 1 to 4.' });
+  }
+
+  try {
+    const settings = await StorefrontSettings.findOne({ key: 'default' })
+      .select('heroVideoPublicId heroVideos heroMobileVideos');
+    const video = settings?.heroMobileVideos?.find((item) => item.slot === slot);
+    if (!video?.videoUrl) {
+      return res.status(404).json({ message: `Phone hero video ${slot} was not found.` });
+    }
+
+    const publicIdInUse = video.videoPublicId && [
+      ...(settings?.heroVideos || []),
+      ...(settings?.heroMobileVideos || []).filter((item) => item.slot !== slot),
+      ...(settings?.heroVideoPublicId ? [{ videoPublicId: settings.heroVideoPublicId }] : [])
+    ].some((item) => item.videoPublicId === video.videoPublicId);
+
+    if (video.videoPublicId && !publicIdInUse) {
+      const result = await cloudinary.uploader.destroy(video.videoPublicId, { resource_type: 'video' });
+      if (!['ok', 'not found'].includes(result.result)) {
+        console.error(`Cloudinary did not confirm deletion of phone hero video ${slot}:`, result);
+        return res.status(502).json({ message: `Could not delete phone hero video ${slot} from media storage.` });
+      }
+    }
+
+    await StorefrontSettings.updateOne(
+      { key: 'default' },
+      { $pull: { heroMobileVideos: { slot } } },
+      { runValidators: true }
+    );
+    res.json({ slot, message: `Phone hero video ${slot} deleted successfully.` });
+  } catch (error) {
+    console.error(`Failed to delete phone hero video ${slot}:`, error);
+    res.status(500).json({ message: `Could not delete phone hero video ${slot}: ${error.message}` });
+  }
+};
+
 const setHeroMobileVideoSlot = async (req, res) => {
   const slot = Number(req.params.slot);
   if (!Number.isInteger(slot) || slot < 1 || slot > 4) {
@@ -1655,6 +1742,8 @@ module.exports = {
   createUploadSignature,
   getHeroVideo,
   setHeroVideoSlot,
+  deleteHeroVideoSlot,
+  deleteHeroMobileVideoSlot,
   setHeroMobileVideoSlot,
   setHeroVideo,
   getGalleryVideos,

@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import SakhiChat from './components/SakhiChat.jsx';
+import UploadProgressOverlay from './components/UploadProgressOverlay.jsx';
 import {
   About,
   AdminLogin,
@@ -45,6 +46,7 @@ export default function App() {
       </main>
       <Footer />
       <SakhiChat />
+      <UploadProgressOverlay />
     </div>
   );
 }

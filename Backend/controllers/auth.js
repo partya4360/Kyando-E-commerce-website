@@ -77,9 +77,13 @@ const registerUser = async (req, res) => {
 const loginUser = async (req, res)=>{
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const {password} = req.body;
+    const loginStartedAt = Date.now();
     try{
+        const lookupStartedAt = Date.now();
         const user = await User.findOne({email});
+        const lookupDuration = Date.now() - lookupStartedAt;
         if(user && (await bcrypt.compare(password, user.password))){
+            console.info(`Login completed: database lookup ${lookupDuration}ms, total ${Date.now() - loginStartedAt}ms.`);
             res.json({
                 _id: user.id,
                 name: user.name,
@@ -88,9 +92,11 @@ const loginUser = async (req, res)=>{
                 token: generateToken(user.id)
             });
         } else{
+            console.info(`Login rejected: database lookup ${lookupDuration}ms, total ${Date.now() - loginStartedAt}ms.`);
             res.status(400).json({message:'Invalid email or password'});
         }
     }catch(error){
+        console.error(`Login failed after ${Date.now() - loginStartedAt}ms:`, error.message);
         res.status(500).json({message: 'Server Error'});
     }
 };

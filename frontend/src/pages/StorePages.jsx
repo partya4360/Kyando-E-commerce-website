@@ -13,7 +13,15 @@ import VideoGallerySection from '../components/VideoGallerySection.jsx';
 import WhyChooseBraSection from '../components/WhyChooseBraSection.jsx';
 import BlogPostSection from '../components/BlogPostSection.jsx';
 import Icon from '../components/Icon.jsx';
-import { EmptyState, ErrorMessage, Loading } from '../components/PageState.jsx';
+import {
+  BlogPostSkeleton,
+  EmptyState,
+  ErrorMessage,
+  HomePageSkeleton,
+  ProductDetailSkeleton,
+  ProductGridSkeleton,
+  Skeleton
+} from '../components/PageState.jsx';
 
 const GUIDE_VIDEO_OPTIONS = [
   { slot: 1, title: 'How to find Bra size', videoUrl: '', videoPublicId: '' },
@@ -47,6 +55,7 @@ function useProducts() {
 export function Home() {
   const location = useLocation();
   const { products, loading, error } = useProducts();
+  const [homeContentLoading, setHomeContentLoading] = useState(true);
   const [heroVideos, setHeroVideos] = useState([]);
   const [heroMobileVideos, setHeroMobileVideos] = useState([]);
   const [heroVideoIndex, setHeroVideoIndex] = useState(0);
@@ -80,45 +89,81 @@ export function Home() {
   }, []);
 
   useEffect(() => {
-    apiRequest('/api/storefront/hero-video')
-      .then((data) => {
-        setHeroVideos(data.videos || (data.videoUrl ? [{ slot: 1, videoUrl: data.videoUrl }] : []));
-        setHeroMobileVideos(data.mobileVideos || []);
-        setHeroVideoIndex(0);
+    const requests = [
+      {
+        endpoint: '/api/storefront/hero-video',
+        error: 'Could not load storefront video:',
+        onSuccess: (data) => {
+          setHeroVideos(data.videos || (data.videoUrl ? [{ slot: 1, videoUrl: data.videoUrl }] : []));
+          setHeroMobileVideos(data.mobileVideos || []);
+          setHeroVideoIndex(0);
+        }
+      },
+      {
+        endpoint: '/api/storefront/gallery-videos',
+        error: 'Could not load storefront gallery videos:',
+        onSuccess: (data) => setGalleryVideos(data.videos || [])
+      },
+      {
+        endpoint: '/api/storefront/guide-video',
+        error: 'Could not load the Guide video:',
+        onSuccess: (data) => setGuideVideos(data.videos || (data.videoUrl
+          ? [{ slot: 1, title: GUIDE_VIDEO_OPTIONS[0].title, videoUrl: data.videoUrl }]
+          : []))
+      },
+      {
+        endpoint: '/api/storefront/home-banner',
+        error: 'Could not load home banner:',
+        onSuccess: setHomeBanner
+      },
+      {
+        endpoint: '/api/storefront/png-banner',
+        error: 'Could not load PNG banner:',
+        onSuccess: setPngBanner
+      },
+      {
+        endpoint: '/api/storefront/home-category-cards',
+        error: 'Could not load home category cards:',
+        onSuccess: (data) => setCategoryCards(data.cards || [])
+      },
+      {
+        endpoint: '/api/storefront/discover',
+        error: 'Could not load Discover section:',
+        onSuccess: setDiscover
+      },
+      {
+        endpoint: '/api/storefront/test-section',
+        error: 'Could not load Test Section:',
+        onSuccess: (data) => setTestSectionCards(data.cards || [])
+      },
+      {
+        endpoint: '/api/storefront/why-choose-bra',
+        error: 'Could not load Why Choose Kyando Bra section:',
+        onSuccess: (data) => setWhyChooseBraImageUrl(data.imageUrl || '')
+      },
+      {
+        endpoint: '/api/storefront/blog-posts',
+        error: 'Could not load Blog Post section:',
+        onSuccess: (data) => setBlogPostCards(data.cards || [])
+      },
+      {
+        endpoint: '/api/storefront/most-loved-products',
+        error: 'Could not load Most loved products:',
+        onSuccess: (data) => setMostLovedProducts(data.products || [])
+      }
+    ];
+
+    Promise.allSettled(requests.map(({ endpoint }) => apiRequest(endpoint)))
+      .then((results) => {
+        results.forEach((result, index) => {
+          if (result.status === 'rejected') {
+            console.error(requests[index].error, result.reason);
+            return;
+          }
+          requests[index].onSuccess(result.value);
+        });
       })
-      .catch((requestError) => console.error('Could not load storefront video:', requestError));
-    apiRequest('/api/storefront/gallery-videos')
-      .then((data) => setGalleryVideos(data.videos || []))
-      .catch((requestError) => console.error('Could not load storefront gallery videos:', requestError));
-    apiRequest('/api/storefront/guide-video')
-      .then((data) => setGuideVideos(data.videos || (data.videoUrl
-        ? [{ slot: 1, title: GUIDE_VIDEO_OPTIONS[0].title, videoUrl: data.videoUrl }]
-        : [])))
-      .catch((requestError) => console.error('Could not load the Guide video:', requestError));
-    apiRequest('/api/storefront/home-banner')
-      .then(setHomeBanner)
-      .catch((requestError) => console.error('Could not load home banner:', requestError));
-    apiRequest('/api/storefront/png-banner')
-      .then(setPngBanner)
-      .catch((requestError) => console.error('Could not load PNG banner:', requestError));
-    apiRequest('/api/storefront/home-category-cards')
-      .then((data) => setCategoryCards(data.cards || []))
-      .catch((requestError) => console.error('Could not load home category cards:', requestError));
-    apiRequest('/api/storefront/discover')
-      .then(setDiscover)
-      .catch((requestError) => console.error('Could not load Discover section:', requestError));
-    apiRequest('/api/storefront/test-section')
-      .then((data) => setTestSectionCards(data.cards || []))
-      .catch((requestError) => console.error('Could not load Test Section:', requestError));
-    apiRequest('/api/storefront/why-choose-bra')
-      .then((data) => setWhyChooseBraImageUrl(data.imageUrl || ''))
-      .catch((requestError) => console.error('Could not load Why Choose Kyando Bra section:', requestError));
-    apiRequest('/api/storefront/blog-posts')
-      .then((data) => setBlogPostCards(data.cards || []))
-      .catch((requestError) => console.error('Could not load Blog Post section:', requestError));
-    apiRequest('/api/storefront/most-loved-products')
-      .then((data) => setMostLovedProducts(data.products || []))
-      .catch((requestError) => console.error('Could not load Most loved products:', requestError));
+      .finally(() => setHomeContentLoading(false));
   }, []);
 
   const bannerImages = homeBanner?.images?.length
@@ -190,6 +235,10 @@ export function Home() {
       }
     }
   };
+
+  if (homeContentLoading || loading) {
+    return <HomePageSkeleton notice={location.state?.notice} />;
+  }
 
   return (
     <div className="home-page">
@@ -375,7 +424,7 @@ export function Shop() {
         />
       </div>
       {error && <ErrorMessage>{error}</ErrorMessage>}
-      {loading ? <Loading label="Loading the collection..." /> : filtered.length ? (
+      {loading ? <ProductGridSkeleton /> : filtered.length ? (
         <div className="product-grid">
           {filtered.map((product) => <ProductCard key={product._id} product={product} />)}
         </div>
@@ -406,7 +455,7 @@ function ProductDetailView({ id }) {
       .finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) return <Loading label="Loading product..." />;
+  if (loading) return <ProductDetailSkeleton />;
   if (error || !product) return <EmptyState title="We couldn't find that product." detail={error} action={<Link className="button" to="/shop">Back to the collection</Link>} />;
   const images = [product.imageUrl, ...(product.galleryImages || []).map((image) => image.url)].filter(Boolean);
 
@@ -696,7 +745,10 @@ export function Checkout() {
           ].map(([key, label]) => (
             <label key={key}>{label}<input required value={address[key]} onChange={(event) => setAddress({ ...address, [key]: event.target.value })} /></label>
           ))}
-          <button className="button button-wide" disabled={busy}>{busy ? 'Placing order...' : `Place order · ${formatPrice(total)}`}</button>
+          <button className="button button-wide" disabled={busy} aria-busy={busy}>
+            {busy && <span className="button-spinner" aria-hidden="true" />}
+            {busy ? 'Placing order...' : `Place order · ${formatPrice(total)}`}
+          </button>
         </form>
       </div>
       <aside className="checkout-order"><h2>Your order</h2>{items.map((item) => <div className="summary-row" key={item.productId}><span>{item.name} × {item.qty}</span><span>{formatPrice(item.price * item.qty)}</span></div>)}<div className="summary-total"><span>Total</span><strong>{formatPrice(total)}</strong></div></aside>
@@ -725,11 +777,27 @@ export function Profile() {
 
 export function About() {
   const [content, setContent] = useState(null);
+  const [contentLoading, setContentLoading] = useState(true);
   useEffect(() => {
     apiRequest('/api/storefront/site-content')
       .then(setContent)
-      .catch((requestError) => console.error('Could not load About page content:', requestError));
+      .catch((requestError) => console.error('Could not load About page content:', requestError))
+      .finally(() => setContentLoading(false));
   }, []);
+
+  if (contentLoading) {
+    return (
+      <section className="about-page about-page-skeleton" aria-busy="true">
+        <span className="sr-only" role="status">Loading About page content...</span>
+        <Skeleton className="skeleton-line skeleton-line-short" />
+        <Skeleton className="skeleton-line skeleton-title" />
+        <Skeleton className="about-image-skeleton" />
+        <Skeleton className="skeleton-line skeleton-line-long" />
+        <Skeleton className="skeleton-line skeleton-line-long" />
+        <Skeleton className="skeleton-line skeleton-line-medium" />
+      </section>
+    );
+  }
 
   return (
     <section className="about-page">
@@ -778,7 +846,7 @@ export function BlogPostPage() {
   }, [slot]);
 
   if (pageState.slot !== slot || pageState.loading) {
-    return <section className="blog-post-detail"><Loading label="Loading blog post..." /></section>;
+    return <BlogPostSkeleton />;
   }
   if (pageState.error) {
     return (
@@ -816,6 +884,8 @@ export function OrderSuccess() {
   const { state } = useLocation();
   const detail = state?.emailSent === false
     ? `Your order is confirmed, but the confirmation email could not be sent. ${state.emailError || 'Please contact support if you need help.'}`
+    : state?.emailPending
+      ? 'Your order is confirmed. The confirmation email is being sent in the background.'
     : state?.emailSent
       ? 'Your order is confirmed and the confirmation email was sent. Your payment is pending; you can complete it offline later.'
       : 'Your payment is pending. You can complete it offline later. We’ll send an update as your order makes its way to you.';
@@ -1236,6 +1306,24 @@ export function Admin() {
     }
   };
 
+  const deleteHeroVideo = async (slot) => {
+    if (!window.confirm(`Delete only hero video ${slot}? This will also remove it from media storage.`)) return;
+
+    setHeroVideoBusySlot(slot);
+    setError('');
+    try {
+      await apiRequest(`/api/storefront/hero-videos/${slot}`, { method: 'DELETE' }, user.token);
+      setHeroVideos((current) => current.map((item) => (
+        item.slot === slot ? { ...item, videoUrl: '', videoPublicId: '' } : item
+      )));
+      setSuccessMessage(`Hero video ${slot} deleted successfully.`);
+    } catch (requestError) {
+      handleRequestError(requestError);
+    } finally {
+      setHeroVideoBusySlot(null);
+    }
+  };
+
   const saveHeroMobileVideo = async (event, slot) => {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -1260,6 +1348,24 @@ export function Admin() {
       setHeroMobileVideos((current) => current.map((item) => item.slot === slot ? result : item));
       formElement.reset();
       setSuccessMessage(`Phone hero video ${slot} saved successfully.`);
+    } catch (requestError) {
+      handleRequestError(requestError);
+    } finally {
+      setHeroMobileVideoBusySlot(null);
+    }
+  };
+
+  const deleteHeroMobileVideo = async (slot) => {
+    if (!window.confirm(`Delete only phone hero video ${slot}? This will also remove it from media storage.`)) return;
+
+    setHeroMobileVideoBusySlot(slot);
+    setError('');
+    try {
+      await apiRequest(`/api/storefront/hero-mobile-videos/${slot}`, { method: 'DELETE' }, user.token);
+      setHeroMobileVideos((current) => current.map((item) => (
+        item.slot === slot ? { ...item, videoUrl: '', videoPublicId: '' } : item
+      )));
+      setSuccessMessage(`Phone hero video ${slot} deleted successfully.`);
     } catch (requestError) {
       handleRequestError(requestError);
     } finally {
@@ -1899,7 +2005,21 @@ export function Admin() {
             >
               <h3>Hero video {video.slot}</h3>
               {video.videoUrl
-                ? <video className="admin-gallery-video-preview" src={video.videoUrl} controls controlsList="nodownload" preload="metadata" />
+                ? (
+                  <div className="admin-hero-video-preview-wrap">
+                    <video className="admin-gallery-video-preview" src={video.videoUrl} controls controlsList="nodownload" preload="metadata" />
+                    <button
+                      className="admin-gallery-video-delete admin-hero-video-delete"
+                      type="button"
+                      onClick={() => deleteHeroVideo(video.slot)}
+                      disabled={heroVideoBusySlot !== null}
+                      aria-label={`Delete hero video ${video.slot}`}
+                      title={`Delete hero video ${video.slot}`}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </div>
+                )
                 : <p>No video added yet.</p>}
               <label>
                 {video.videoUrl ? 'Replace video' : 'Add video'}
@@ -1935,7 +2055,21 @@ export function Admin() {
             >
               <h3>Phone hero video {video.slot}</h3>
               {video.videoUrl
-                ? <video className="admin-gallery-video-preview" src={video.videoUrl} controls controlsList="nodownload" preload="metadata" />
+                ? (
+                  <div className="admin-hero-video-preview-wrap">
+                    <video className="admin-gallery-video-preview" src={video.videoUrl} controls controlsList="nodownload" preload="metadata" />
+                    <button
+                      className="admin-gallery-video-delete admin-hero-video-delete"
+                      type="button"
+                      onClick={() => deleteHeroMobileVideo(video.slot)}
+                      disabled={heroMobileVideoBusySlot !== null}
+                      aria-label={`Delete phone hero video ${video.slot}`}
+                      title={`Delete phone hero video ${video.slot}`}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </div>
+                )
                 : <p>No phone video added yet.</p>}
               <label>
                 {video.videoUrl ? 'Replace phone video' : 'Add phone video'}
